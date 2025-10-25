@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Confiesa</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>AI Confiesa</h1>
+<button onclick="window.location.href='confesar.html'">
+      Confiesa tu secreto
+    </button>
+    
+    <div class="confesiones" id="confesiones">
+      <!-- Confesiones anónimas se cargarán aquí desde Firebase -->
+      <div class="loading-message">
+        <div class="loading-spinner"></div>
+        <p>Cargando confesiones...</p>
+      </div>
+    </div>
+
+    
+
+    <!-- Firebase CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-analytics-compat.js"></script>
+
+    <!-- Firebase Configuration -->
+    <script src="firebaseConfig.js"></script>
+
+    <script>
+      const confesionesContainer = document.getElementById("confesiones");
+
+      // Función para formatear la fecha
+      function formatearFecha(timestamp) {
+        if (!timestamp) return "Hace un momento";
+
+        const fecha = timestamp.toDate
+          ? timestamp.toDate()
+          : new Date(timestamp);
+        const ahora = new Date();
+        const diferencia = ahora - fecha;
+
+        const minutos = Math.floor(diferencia / (1000 * 60));
+        const horas = Math.floor(diferencia / (1000 * 60 * 60));
+        const dias = Math.floor(diferencia / (1000 * 60 * 60 * 24));
+
+        if (minutos < 1) return "Hace un momento";
+        if (minutos < 60)
+          return `Hace ${minutos} minuto${minutos > 1 ? "s" : ""}`;
+        if (horas < 24) return `Hace ${horas} hora${horas > 1 ? "s" : ""}`;
+        if (dias < 7) return `Hace ${dias} día${dias > 1 ? "s" : ""}`;
+
+        // Para fechas más antiguas, mostrar fecha completa
+        return fecha.toLocaleDateString("es-ES", {
+          day: "numeric",
+          month: "short",
+          year:
+            fecha.getFullYear() !== ahora.getFullYear() ? "numeric" : undefined,
+        });
+      }
+
+      // Función para crear el HTML de una confesión
+      function crearConfesionHTML(confesion) {
+        return `
+          <div class="confesion" data-id="${confesion.id}">
+            <div class="confesion-fecha">${formatearFecha(
+              confesion.timestamp
+            )}</div>
+            <div class="confesion-texto">"${confesion.texto}"</div>
+            
+          </div>
+        `;
+      }
+
+      // Función para cargar confesiones desde Firebase
+      async function cargarConfesiones() {
+        try {
+          // Obtener confesiones ordenadas por timestamp descendente (más recientes primero)
+          const snapshot = await db
+            .collection("confesiones")
+            .orderBy("timestamp", "desc")
+            .limit(50) // Limitar a 50 confesiones
+            .get();
+
+          confesionesContainer.innerHTML = "";
+
+          if (snapshot.empty) {
+            confesionesContainer.innerHTML = `
+              <div class="no-confesiones">
+                <p>Aún no hay confesiones. ¡Sé el primero en confesar!</p>
+              </div>
+            `;
+            return;
+          }
+
+          // Agregar cada confesión manteniendo el orden
+          const confesionesHTML = [];
+          snapshot.forEach((doc) => {
+            const data = doc.data();
+            const confesionHTML = crearConfesionHTML({
+              id: doc.id,
+              texto: data.texto,
+              timestamp: data.timestamp,
+            });
+            confesionesHTML.push(confesionHTML);
+          });
+
+          // Insertar todas las confesiones de una vez para mantener el orden
+          confesionesContainer.innerHTML = confesionesHTML.join("");
+
+          console.log(`Cargadas ${snapshot.size} confesiones`);
+        } catch (error) {
+          console.error("Error al cargar confesiones:", error);
+          confesionesContainer.innerHTML = `
+            <div class="error-message">
+              <p>Error al cargar las confesiones. Por favor, recarga la página.</p>
+            </div>
+          `;
+        }
+      }
+
+      // Cargar confesiones al cargar la página
+      document.addEventListener("DOMContentLoaded", () => {
+        cargarConfesiones();
+      });
+    </script>
+  </body>
+</html>
